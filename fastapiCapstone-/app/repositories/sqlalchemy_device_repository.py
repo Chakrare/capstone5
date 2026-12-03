@@ -1,11 +1,11 @@
 from datetime import timezone
 from ipaddress import IPv4Address
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.db.models import AlertRow, DeviceRow
-from app.models import AlertResponse, DeviceResponse, DeviceStatus, StatusUpdate
+from app.models import AlertResponse, DeviceResponse, DeviceStatus, DeviceType, StatusUpdate
 
 
 class SQLAlchemyDeviceRepository:
@@ -23,8 +23,31 @@ class SQLAlchemyDeviceRepository:
 		self._session.add(row)
 		return self._to_device_response(row)
 
-	def list_devices(self) -> list[DeviceResponse]:
-		rows = self._session.scalars(select(DeviceRow)).all()
+	def list_devices(
+		self,
+		*,
+		search: str | None = None,
+		status: DeviceStatus | None = None,
+		device_type: DeviceType | None = None,
+	) -> list[DeviceResponse]:
+		statement = select(DeviceRow)
+		search_term = search.strip() if search is not None else ""
+		if search_term:
+			literal_term = search_term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+			pattern = f"%{literal_term}%"
+			statement = statement.where(
+				or_(
+					DeviceRow.device_id.ilike(pattern, escape="\\"),
+					DeviceRow.name.ilike(pattern, escape="\\"),
+					DeviceRow.ip_address.ilike(pattern, escape="\\"),
+				)
+			)
+		if status is not None:
+			statement = statement.where(DeviceRow.status == status)
+		if device_type is not None:
+			statement = statement.where(DeviceRow.device_type == device_type)
+
+		rows = self._session.scalars(statement.order_by(DeviceRow.device_id.asc())).all()
 		return [self._to_device_response(row) for row in rows]
 
 	def get_device(self, device_id: str) -> DeviceResponse | None:

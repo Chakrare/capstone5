@@ -47,6 +47,33 @@ def test_registration(service_and_repository) -> None:
     assert service.list() == [device]
 
 
+def test_list_filters_and_sorts_in_memory_repository(service_and_repository) -> None:
+    service, _ = service_and_repository
+    service.register(make_device("router-02", "online"))
+    service.register(
+        DeviceCreate(
+            device_id="router-01",
+            name="Backup router",
+            device_type="router",
+            ip_address="192.168.1.11",
+            status="offline",
+        )
+    )
+    service.register(
+        DeviceCreate(
+            device_id="switch-01",
+            name="Core switch",
+            device_type="switch",
+            ip_address="192.168.1.12",
+            status="offline",
+        )
+    )
+
+    devices = service.list(search="ROUTER", status="offline", device_type="router")
+
+    assert [device.device_id for device in devices] == ["router-01"]
+
+
 def test_registration_logs_safe_event(service_and_repository, caplog) -> None:
     service, _ = service_and_repository
     device_id = "router-01\npassword=secret"

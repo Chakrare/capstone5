@@ -88,9 +88,16 @@ def test_registration_status_and_alert_persist_in_sqlite(
 		"device_id": "router-01", "name": "Main router", "device_type": "router",
 		"ip_address": "192.168.1.10", "status": "online",
 	}
-	registered = client.post("/devices", json=device, headers={"X-Request-ID": "register-1"})
+	registered = client.post(
+		"/devices",
+		json=device,
+		headers={"Origin": "http://localhost:5173", "X-Request-ID": "register-1"},
+	)
 	assert registered.status_code == 201
 	assert registered.json() == device
+	assert registered.headers["X-Request-ID"] == "register-1"
+	assert registered.headers["access-control-allow-origin"] == "http://localhost:5173"
+	assert registered.headers["access-control-expose-headers"] == "X-Request-ID"
 
 	updated = client.patch(
 		"/devices/router-01/status", json={"status": "offline"},
@@ -133,6 +140,103 @@ def test_domain_errors_preserve_responses(client: TestClient) -> None:
 	missing = client.get("/devices/missing")
 	assert missing.status_code == 404
 	assert missing.json() == {"detail": "Device 'missing' was not found"}
+
+
+def test_list_devices_searches_and_filters_without_changing_list_response(client: TestClient) -> None:
+	devices = [
+		{
+			"device_id": "router-02", "name": "Main router", "device_type": "router",
+			"ip_address": "10.0.0.2", "status": "online",
+		},
+		{
+			"device_id": "switch-01", "name": "Core switch", "device_type": "switch",
+			"ip_address": "10.0.0.3", "status": "offline",
+		},
+		{
+			"device_id": "server-01", "name": "Print host", "device_type": "server",
+			"ip_address": "10.0.0.4", "status": "online",
+		},
+		{
+			"device_id": "router-01", "name": "Backup router", "device_type": "router",
+			"ip_address": "10.0.0.5", "status": "offline",
+		},
+	]
+	for device in devices:
+		assert client.post("/devices", json=device).status_code == 201
+
+	all_devices = client.get("/devices")
+	assert all_devices.status_code == 200
+	assert isinstance(all_devices.json(), list)
+	assert [device["device_id"] for device in all_devices.json()] == [
+		"router-01", "router-02", "server-01", "switch-01",
+	]
+	assert [device["device_id"] for device in client.get("/devices?search=BACKUP").json()] == [
+		"router-01",
+	]
+	assert [device["device_id"] for device in client.get("/devices?search=server-01").json()] == [
+		"server-01",
+	]
+	assert [device["device_id"] for device in client.get("/devices?search=10.0.0.4").json()] == [
+		"server-01",
+	]
+	assert [device["device_id"] for device in client.get("/devices?status=online").json()] == [
+		"router-02", "server-01",
+	]
+	assert [device["device_id"] for device in client.get("/devices?status=offline").json()] == [
+		"router-01", "switch-01",
+	]
+	for device_type, expected in (
+		("router", ["router-01", "router-02"]),
+		("switch", ["switch-01"]),
+		("server", ["server-01"]),
+	):
+		response = client.get("/devices", params={"device_type": device_type})
+		assert [device["device_id"] for device in response.json()] == expected
+
+	combined = client.get(
+		"/devices",
+		params={"search": "router", "status": "offline", "device_type": "router"},
+	)
+	assert [device["device_id"] for device in combined.json()] == ["router-01"]
+	assert client.get("/devices?search=not-found").json() == []
+	assert client.get("/devices?status=unknown").status_code == 422
+	assert client.get("/devices?device_type=firewall").status_code == 422
+
+
+@pytest.mark.parametrize(
+	("field", "value"),
+	[("name", "   "), ("device_type", "firewall"), ("ip_address", "2001:db8::1")],
+)
+def test_registration_rejects_invalid_fields(client: TestClient, field: str, value: str) -> None:
+	device = {
+		"device_id": "router-01",
+		"name": "Main router",
+		"device_type": "router",
+		"ip_address": "192.168.1.10",
+	}
+	device[field] = value
+
+	response = client.post("/devices", json=device)
+
+	assert response.status_code == 422
+	assert response.json()["detail"]
+	assert client.get("/devices").json() == []
+
+
+def test_registration_cors_preflight(client: TestClient) -> None:
+	response = client.options(
+		"/devices",
+		headers={
+			"Origin": "http://localhost:5173",
+			"Access-Control-Request-Method": "POST",
+			"Access-Control-Request-Headers": "content-type,x-request-id",
+		},
+	)
+
+	assert response.status_code == 200
+	assert response.headers["access-control-allow-origin"] == "http://localhost:5173"
+	assert "POST" in response.headers["access-control-allow-methods"]
+	assert response.headers["X-Request-ID"]
 
 
 def test_failed_request_rolls_back_sqlite_session(

@@ -3,7 +3,14 @@ import structlog
 
 from app.dependencies import get_device_service
 from app.logging_config import safe_device_id
-from app.models import DeviceCreate, DeviceResponse, DeviceSummary, StatusUpdate
+from app.models import (
+	DeviceCreate,
+	DeviceResponse,
+	DeviceStatus,
+	DeviceSummary,
+	DeviceType,
+	StatusUpdate,
+)
 from app.services.device_service import DeviceService
 from app.services.probe import simulate_device_probe
 
@@ -28,9 +35,12 @@ def register_device(
 
 @router.get("", response_model=list[DeviceResponse])
 def list_devices(
+	search: str | None = None,
+	status: DeviceStatus | None = None,
+	device_type: DeviceType | None = None,
 	service: DeviceService = Depends(get_device_service),
 ) -> list[DeviceResponse]:
-	return service.list()
+	return service.list(search=search, status=status, device_type=device_type)
 
 
 @router.get("/summary", response_model=DeviceSummary)

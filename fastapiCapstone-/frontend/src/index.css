@@ -1,0 +1,71 @@
+:root {
+  --canvas: #f1f4ef;
+  --surface: #ffffff;
+  --ink: #1d2b27;
+  --muted: #718078;
+  --line: #dce4dc;
+  --lime: #d8ef72;
+  --body-font: "Avenir Next", Avenir, "Segoe UI", sans-serif;
+  --display-font: "Trebuchet MS", "Segoe UI", sans-serif;
+  --mono-font: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+
+  color: var(--ink);
+  background: var(--canvas);
+  font-family: var(--body-font);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  font-optical-sizing: auto;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  min-height: 100%;
+  scroll-behavior: smooth;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  background:
+    linear-gradient(rgba(60, 83, 68, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(60, 83, 68, 0.025) 1px, transparent 1px),
+    radial-gradient(ellipse at 91% 4%, rgba(216, 239, 114, 0.12), transparent 34%),
+    var(--canvas);
+  background-size: 32px 32px, 32px 32px, auto, auto;
+}
+
+body,
+button,
+input,
+select {
+  font-family: var(--body-font);
+}
+
+button,
+input,
+select {
+  font-size: inherit;
+}
+
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid #6f8e59;
+  outline-offset: 3px;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+::selection {
+  color: #17231d;
+  background: #d8ef72;
+}

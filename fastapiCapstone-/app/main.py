@@ -5,6 +5,7 @@ import time
 import uuid
 
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
 import structlog
 
@@ -25,6 +26,13 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="Device API", lifespan=lifespan)
+app.add_middleware(
+	CORSMiddleware,
+	allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+	allow_methods=["GET", "POST", "PATCH"],
+	allow_headers=["Content-Type", "X-Request-ID"],
+	expose_headers=["X-Request-ID"],
+)
 logger = structlog.get_logger(__name__)
 
 
